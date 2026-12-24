@@ -112,6 +112,7 @@ function getKey(e) {
     return (
       convertKeyTable[e.key] ||
       (e.code.startsWith('Key') ? e.code[3].toLowerCase() : null) ||
+      (e.key === 'Dead' && e.code === 'Backquote' ? '`' : null) ||
       e.key
     );
   }

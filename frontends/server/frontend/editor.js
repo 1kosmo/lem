@@ -1010,13 +1010,18 @@ function isPasteKeyEvent(event) {
   }
 }
 
-class Input {
+export class Input {
   constructor(editor) {
     const option = editor.option;
     this.editor = editor;
 
     this.composition = false;
     this.ignoreKeydownAfterCompositionend = false;
+
+    // On macOS, Option+n and some others are dead keys: they start composing an accent.
+    // With the left Option they are Meta keys instead; the right one still types accents.
+    this.leftOption = false;
+    this.discardingDeadKey = false;
 
     this.span = document.createElement('span');
     this.span.style.color = option.foreground;
@@ -1083,7 +1088,25 @@ class Input {
       alert("Paste failed (permission/environment restriction");
     });
 
+    this.input.addEventListener('keyup', (event) => {
+      if (event.code === 'AltLeft') {
+        this.leftOption = false;
+      }
+    });
+
     this.input.addEventListener('keydown', (event) => {
+      if (event.code === 'AltLeft') {
+        this.leftOption = isMacOS();
+      } else if (!event.altKey) {
+        this.leftOption = false; // released while another window had the focus
+      }
+
+      if (this.leftOption && event.key === 'Dead') {
+        event.preventDefault();
+        this.editor.emitInput(event);
+        return;
+      }
+
       if (isPasteKeyEvent(event)) {
         // Do nothing here (do not call preventDefault)
         // Let the browser fire the paste event
@@ -1134,6 +1157,15 @@ class Input {
 
     this.input.addEventListener('compositionstart', (event) => {
       //console.log('compositionstart', event);
+      if (this.leftOption) {
+        // Safari and the webview get here before the keydown event, Chrome after it.
+        this.discardingDeadKey = true;
+        setTimeout(() => {
+          this.input.value = '';
+          this.input.blur(); // ends the composition; the blur listener takes the focus back
+        }, 0);
+        return;
+      }
       this.composition = true;
       this.span.innerHTML = this.input.value;
       this.input.style.width = this.span.offsetWidth + 'px';
@@ -1141,12 +1173,20 @@ class Input {
 
     this.input.addEventListener('compositionupdate', (event) => {
       //console.log('compositionupdate', event);
+      if (this.discardingDeadKey) {
+        return;
+      }
       this.span.innerHTML = event.data;
       this.input.style.width = this.span.offsetWidth + 'px';
     });
 
     this.input.addEventListener('compositionend', (event) => {
       //console.log('compositionend', event);
+      if (this.discardingDeadKey) {
+        this.discardingDeadKey = false;
+        this.input.value = '';
+        return;
+      }
       this.composition = false;
       this.editor.emitInputString(this.input.value);
       this.input.value = '';
