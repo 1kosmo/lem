@@ -354,6 +354,8 @@ class BaseSurface {
   clearImages(yStart, yEnd) { }
   clearAllImages() { }
 
+  updatePixelRatio() { }
+
   touch() {
     return;
   }
@@ -391,9 +393,25 @@ class CanvasSurface extends BaseSurface {
 
   resize(width, height) {
     this._resize(width, height);
-    const ratio = window.devicePixelRatio || 1;
+    this.width = width;
+    this.height = height;
+    this.pixelRatio = window.devicePixelRatio || 1;
     const ctx = this.mainDOM.getContext('2d');
-    ctx.scale(ratio, ratio);
+    ctx.scale(this.pixelRatio, this.pixelRatio);
+  }
+
+  // a canvas keeps the pixels it was made with, and looks blurry on a display with more of them.
+  // resizing it erases it, so the old picture is put back until the server draws again.
+  updatePixelRatio() {
+    if (this.pixelRatio === (window.devicePixelRatio || 1)) return;
+    const canvas = this.mainDOM;
+    const picture = document.createElement('canvas');
+    picture.width = canvas.width;
+    picture.height = canvas.height;
+    const visible = picture.width > 0 && picture.height > 0;
+    if (visible) picture.getContext('2d').drawImage(canvas, 0, 0);
+    this.resize(this.width, this.height);
+    if (visible) canvas.getContext('2d').drawImage(picture, 0, 0, this.width, this.height);
   }
 
   move(x, y) {
@@ -822,6 +840,13 @@ class View {
     }
     if (this.bottomBar) {
       this.bottomBar.resize(width);
+    }
+  }
+
+  updatePixelRatio() {
+    this.mainSurface.updatePixelRatio();
+    if (this.modelineSurface) {
+      this.modelineSurface.updatePixelRatio();
     }
   }
 
@@ -1273,17 +1298,20 @@ export class Editor {
     this.login();
 
     this.boundedHandleResize = this.handleResize.bind(this);
+    this.boundedHandlePixelRatioChange = this.handlePixelRatioChange.bind(this);
     this.focusHiddenInput = this.focusHiddenInput.bind(this);
   }
 
   init() {
     window.addEventListener('resize', this.boundedHandleResize);
+    this.watchPixelRatio();
     document.getElementsByTagName('html')[0].style['background-color'] = '#333';
     getLemEditorElement().appendChild(this.cursorOverlay);
   }
 
   finalize() {
     window.removeEventListener('resize', this.boundedHandleResize);
+    this.pixelRatioQuery?.removeEventListener('change', this.boundedHandlePixelRatioChange);
     this.input.finalize();
     if (this.cursorOverlay.parentNode) {
       this.cursorOverlay.parentNode.removeChild(this.cursorOverlay);
@@ -1329,7 +1357,23 @@ export class Editor {
     };
   }
 
+  // the window can move to a display with another pixel ratio without being resized, as when a
+  // monitor is connected or disconnected. the query only matches one ratio, so it is made anew.
+  watchPixelRatio() {
+    this.pixelRatioQuery?.removeEventListener('change', this.boundedHandlePixelRatioChange);
+    this.pixelRatioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    this.pixelRatioQuery.addEventListener('change', this.boundedHandlePixelRatioChange);
+  }
+
+  handlePixelRatioChange() {
+    this.watchPixelRatio();
+    this.handleResize();
+  }
+
   handleResize(event) {
+    for (const view of this.viewMap.values()) {
+      view.updatePixelRatio();
+    }
     this.jsonrpc.notify('redraw', this.redrawParams());
   }
 

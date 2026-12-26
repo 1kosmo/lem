@@ -145,16 +145,16 @@ the same immutable instance for every subsequent message."
       (setf (view-cached-id-hash view)
             (hash "id" (view-id view)))))
 
+(defun all-windows ()
+  (loop :for frame :in (lem:all-frames)
+        :append (lem:frame-header-windows frame)
+        :append (lem:window-list frame)
+        :append (lem:frame-floating-windows frame)))
+
 (defun get-all-views ()
   (if (null (lem:current-frame))
       (vector)
-      (coerce
-       (loop :for frame :in (lem:all-frames)
-             :append (loop :for window :in (append (lem:frame-header-windows frame)
-                                                   (lem:window-list frame)
-                                                   (lem:frame-floating-windows frame))
-                           :collect (lem:window-view window)))
-       'vector)))
+      (map 'vector #'lem:window-view (all-windows))))
 
 (defun valid-display-size-p (width height)
   "Return T when WIDTH and HEIGHT are usable display sizes in character units.
@@ -262,8 +262,13 @@ returns true when one of them changed, since nothing already measured survives a
                             ;; Use lem-core's internal setter because no public API resets it.
                             (setf (lem-core::horizontal-scroll-start window) 0)))
                         (lem-core::adjust-all-window-size)
-                        ;; :force clears the caches, whose widths are stale after a cell-size change
-                        (lem:redraw-display :force t))))))
+                        ;; The client asks for this when nothing it shows is right any more, so
+                        ;; clear the caches: they hold the widths of the old cell size.  :force
+                        ;; would not, as this frontend is :no-force-needed.  Windows of the other
+                        ;; frames keep the mark until they are drawn.
+                        (dolist (window (all-windows))
+                          (lem-core::need-to-redraw window))
+                        (lem:redraw-display))))))
 
 (defvar *invoke-method-table* (make-hash-table :test 'equal))
 
