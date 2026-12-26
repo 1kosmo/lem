@@ -2,7 +2,8 @@
 
 import { isMacOS } from './editor.js';
 
-const modifierKeys = ["Shift", "Control", "Alt", "Meta", "CapsLock"];
+// WebKitGTK calls the Super key "Super", other browsers "Meta" (some older ones "OS").
+const modifierKeys = ["Shift", "Control", "Alt", "Meta", "Super", "OS", "CapsLock"];
 
 const convertKeyTable = {
   Enter: "Return",

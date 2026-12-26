@@ -1010,7 +1010,7 @@ function isPasteKeyEvent(event) {
   }
 }
 
-class Input {
+export class Input {
   constructor(editor) {
     const option = editor.option;
     this.editor = editor;
@@ -1110,7 +1110,7 @@ class Input {
 
       if (!isMacOS()) {
         // 修飾キーなしで、ReturnやBackspaceではなく'a'などの入力であるか(event.key.length === 1)
-        if (!event.ctrlKey && !event.altKey && event.key.length === 1) {
+        if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
           // そうであれば'input' eventが受け取れるようにここでreturnする
           return;
         }

@@ -4,5 +4,6 @@
                "lem-server"
                "lem-darwin")
   :serial t
-  :components ((:file "main")
+  :components ((:file "gtk")
+               (:file "main")
                (:file "browser")))
