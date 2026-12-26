@@ -3,6 +3,8 @@
   (:import-from :lem-darwin/appearance
    :set-window-appearance
    :dispatch-set-window-appearance)
+  (:import-from :lem-webview/gtk
+   :report-super-as-meta)
   (:export :*webview-handle*
            :main
            :webview-main
@@ -31,6 +33,7 @@ Combines the JSON-RPC server protocol with a native webview window."))
              (webview:webview-set-title w title)
              (webview:webview-set-size w width height 0)
              (set-window-appearance (webview:webview-get-window w) frame-color)
+             (report-super-as-meta (webview:webview-get-window w))
              (webview:webview-navigate w url)
              (webview:webview-run w))
         (setf *webview-handle* nil)
