@@ -55,9 +55,11 @@
     overlay))
 
 (defun make-overlay (start end attribute
-                     &key (start-point-kind :right-inserting)
-                          (end-point-kind :left-inserting)
-                          temporary)
+                     &key temporary
+                          ;; delete-overlay ignores temporary overlays, so
+                          ;; nothing would remove other points from the buffer.
+                          (start-point-kind (if temporary :temporary :right-inserting))
+                          (end-point-kind (if temporary :temporary :left-inserting)))
   (make-instance 'overlay
                  :start (copy-point start start-point-kind)
                  :end (copy-point end end-point-kind)
