@@ -97,6 +97,7 @@
                (:file "interface")
                (:file "attribute")
                (:file "highlight-line")
+               (:file "overlay")
                (:file "display-cache")
                (:file "visual-line")
                (:file "scroll-view")
